@@ -13,7 +13,9 @@ can carry a customer's deal details.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import secrets
 from datetime import datetime, timezone
 
 START = "0" * 64  # the "entry before" the first entry
@@ -62,6 +64,41 @@ class Recorder:
 def load(path) -> list[dict]:
     with open(path, encoding="utf-8") as file:
         return [json.loads(line) for line in file if line.strip()]
+
+
+def make_key() -> bytes:
+    """A new random secret key. Keep it somewhere the assistant cannot write."""
+    return secrets.token_bytes(32)
+
+
+def signature(count, last_hash, key: bytes) -> str:
+    return hmac.new(key, f"{count}:{last_hash}".encode(), hashlib.sha256).hexdigest()
+
+
+def seal_of(entries: list[dict], key: bytes) -> dict:
+    """A signed note: how many entries there are now and the last fingerprint.
+
+    Only someone with the key can make a note that check_seal() accepts.
+    """
+    last = entries[-1]["hash"] if entries else START
+    return {"count": len(entries), "last_hash": last, "mac": signature(len(entries), last, key)}
+
+
+def check_seal(entries: list[dict], seal: dict, key: bytes):
+    """Return None if the record still matches its seal, or a sentence saying what is wrong.
+
+    Run verify() first. Entries added after the seal are fine; entries
+    cut off, or an entry that no longer matches, are not.
+    """
+    count = seal.get("count")
+    expected = signature(count, seal.get("last_hash"), key)
+    if not isinstance(count, int) or not hmac.compare_digest(str(seal.get("mac")), expected):
+        return "the seal itself was changed or was made with another key"
+    if len(entries) < count:
+        return f"entries were cut off the end: sealed with {count}, only {len(entries)} left"
+    if count and entries[count - 1]["hash"] != seal["last_hash"]:
+        return "the record was rewritten: its last sealed entry is not the one that was sealed"
+    return None
 
 
 def verify(entries: list[dict]):
