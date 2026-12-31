@@ -140,6 +140,7 @@ body {{ font-family: Segoe UI, Arial, sans-serif; margin: 2rem auto; max-width: 
 .banner {{ padding: 1rem 1.25rem; border-radius: 6px; font-weight: 600; margin: 1rem 0 1.5rem; }}
 .ok {{ background: #defbe6; color: #0e6027; }}
 .bad {{ background: #ffd7d9; color: #a2191f; }}
+.warn {{ background: #fcf4d6; color: #684e00; }}
 table {{ border-collapse: collapse; width: 100%; }}
 th, td {{ text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #ddd; vertical-align: top; }}
 code {{ font-size: .85rem; word-break: break-all; }}
@@ -171,12 +172,20 @@ def what_happened(entry):
 def report(path):
     entries = load(path)
     broken = verify(entries)
-    if broken is None:
-        banner = f'<div class="banner ok">Record intact: all {len(entries)} entries match their fingerprints.</div>'
-    else:
+    state, sentence = seal_status(path, entries)
+    if broken is not None:
         banner = (
             f'<div class="banner bad">Record ALTERED: entry {broken} and everything after it '
             "cannot be trusted.</div>"
+        )
+    elif state == "broken":
+        banner = f'<div class="banner bad">Seal broken: {escape(sentence)}</div>'
+    elif state == "unsealed":
+        banner = f'<div class="banner warn">Chain intact ({len(entries)} entries), but {escape(sentence)}</div>'
+    else:
+        banner = (
+            f'<div class="banner ok">Record intact and sealed: all {len(entries)} entries match their '
+            f"fingerprints. {escape(sentence)}</div>"
         )
     rows = []
     for position, entry in enumerate(entries):
