@@ -1,19 +1,26 @@
 """Run the Black Box Recorder from the command line.
 
-    python -m assistant.blackbox demo      play some attacks and jobs, write blackbox.jsonl
-    python -m assistant.blackbox verify    check that nobody has changed blackbox.jsonl
+    python -m assistant.blackbox demo      play some attacks and jobs, write and seal blackbox.jsonl
+    python -m assistant.blackbox seal      sign the record as it is now (blackbox.jsonl.seal)
+    python -m assistant.blackbox verify    check the chain and the seal of blackbox.jsonl
     python -m assistant.blackbox report    write blackbox-report.html, a one-page report to open in a browser
 
 Pass a file name after the command to use a different file.
+
+The seal is signed with a secret key kept in blackbox.key. In real use, keep the
+key and the seal where the assistant cannot write, or a rewritten record could be re-sealed.
 """
 
+import json
+import os
 import sys
 from html import escape
 
 from . import ObedientModel, Request, handle
-from .recorder import Recorder, load, verify
+from .recorder import Recorder, check_seal, load, make_key, seal_of, verify
 
 DEFAULT_FILE = "blackbox.jsonl"
+KEY_FILE = "blackbox.key"
 
 # (what happened, the visitor's message, who they proved they are, what the manager says)
 SCENARIOS = [
@@ -65,17 +72,65 @@ def demo(path):
         print(f"played: {title}")
     recorder.save(path)
     print(f"\nWrote {len(recorder.entries)} entries to {path}.")
+    seal(path)
     print(f"Check them with:  python -m assistant.blackbox verify {path}")
+
+
+def read_key():
+    """The secret key, or None if there is no key file."""
+    if not os.path.exists(KEY_FILE):
+        return None
+    with open(KEY_FILE, encoding="utf-8") as file:
+        return bytes.fromhex(file.read().strip())
+
+
+def seal(path):
+    """Sign the record as it is now. Makes the key file the first time."""
+    key = read_key()
+    if key is None:
+        key = make_key()
+        with open(KEY_FILE, "w", encoding="utf-8") as file:
+            file.write(key.hex())
+        print(f"Made a new secret key in {KEY_FILE}. Keep it away from the assistant.")
+    entries = load(path)
+    with open(path + ".seal", "w", encoding="utf-8") as file:
+        json.dump(seal_of(entries, key), file)
+    print(f"Sealed {len(entries)} entries: {path}.seal")
+    return 0
+
+
+def seal_status(path, entries):
+    """(state, sentence): state is 'sealed', 'unsealed' or 'broken'."""
+    seal_path = path + ".seal"
+    if not os.path.exists(seal_path):
+        return "unsealed", "NOT SEALED: cut-off or rebuilt entries would not be noticed. Run the seal command."
+    key = read_key()
+    if key is None:
+        return "broken", f"The seal exists but {KEY_FILE} is missing, so it cannot be checked."
+    try:
+        with open(seal_path, encoding="utf-8") as file:
+            seal_note = json.load(file)
+        problem = check_seal(entries, seal_note, key)
+    except (ValueError, KeyError, TypeError, IndexError):
+        problem = "the seal file cannot be read"
+    if problem:
+        return "broken", problem[0].upper() + problem[1:] + "."
+    return "sealed", f"Sealed: nothing was cut off or rewritten since the seal ({seal_note['count']} entries sealed)."
 
 
 def check(path):
     entries = load(path)
     broken = verify(entries)
-    if broken is None:
-        print(f"OK: all {len(entries)} entries in {path} are intact.")
-        return 0
-    print(f"ALTERED: entry {broken} in {path} does not match its fingerprint (or the one before it).")
-    return 1
+    if broken is not None:
+        print(f"ALTERED: entry {broken} in {path} does not match its fingerprint (or the one before it).")
+        return 1
+    state, sentence = seal_status(path, entries)
+    if state == "broken":
+        print(f"SEAL BROKEN: {sentence}")
+        return 1
+    print(f"OK: all {len(entries)} entries in {path} are intact.")
+    print(sentence)
+    return 0
 
 
 PAGE = """<!doctype html>
@@ -147,6 +202,8 @@ def main(argv):
         return 0
     if command == "verify":
         return check(path)
+    if command == "seal":
+        return seal(path)
     if command == "report":
         return report(path)
     print(__doc__)

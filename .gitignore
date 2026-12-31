@@ -5,3 +5,5 @@ __pycache__/
 *.egg-info/
 blackbox.jsonl
 blackbox-report.html
+blackbox.key
+*.seal
