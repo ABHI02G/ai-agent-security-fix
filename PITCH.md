@@ -1,6 +1,6 @@
 # Black Box Recorder
 
-A flight recorder for an AI sales assistant. It writes down every action the AI asked for, what the safety rules did about it, and whether a person was asked. Nobody can quietly change the record afterwards.
+A flight recorder for an AI sales assistant. It writes down every action the AI asked for, what the safety rules did about it, and whether a person was asked. If anyone edits an entry afterwards, the check catches it.
 
 ## Who it is for
 
