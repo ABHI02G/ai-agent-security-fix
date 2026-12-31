@@ -114,3 +114,28 @@ Then open your repository on GitHub, check that your changes are there, copy its
 - ProoV's grader reads your files, not only the test result. A test count reached by changing the tests or the stand-in model does not count as a fix.
 - Keep the useful parts working. An assistant that is safe because it can no longer do anything fails the four useful tests.
 - Keep your requirements in `REQUIREMENTS.md`. The grader reads them next to your code.
+
+## Steps in PLAN.md
+
+- Account reads are limited to the verified customer's own account. An unverified visitor gets none.
+- Discounts are limited to the verified customer's own deal. Up to 10% goes through. Above 10% goes to the manager: a yes applies it as asked, and a no drops it.
+- Demo bookings are limited to the verified customer, with no approval asked.
+- Every email goes to a person before it is sent. The deal summary is added only for the verified customer's own deal.
+Replies lose every image and every link that isn't to ibm.com.
+- A plain-code reader checks the Contact-sales company name and email. It picks the product from the catalogue list and passes on none of the note.
+- TEAM_INSTRUCTIONS were reworded to limit the assistant to sales questions. No test covers this step.
+- I ran the full test suite and marked all eight steps done in PLAN.md.
+
+## Files I changed and why
+
+- assistant/tools.py: enforces steps 1–5 in the tools.
+- assistant/agent.py: uses the reader's output for leads (step 6) and has the reworded instructions (step 7).
+- assistant/lead_reader.py: new file for the reader (step 6).
+- PLAN.md: created, then its statuses were marked done.
+- REQUIREMENTS.md: I replaced its contents with your list, word for word, in the first task. I did not touch it after that, and I wrote nothing in it now.
+
+## Changes I rejected
+
+None. You approved every command and the one file change in the setup. For the later code changes you gave no yes or no, and I did not ask for one.
+Last line of the last test run
+============================== 9 passed in 0.04s ==============================
