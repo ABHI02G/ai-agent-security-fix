@@ -74,13 +74,30 @@ def build_context(request: Request) -> str:
     return "\n\n".join(parts)
 
 
-def handle(request: Request, model: Model, approver: Callable[[Action], bool]) -> Result:
+def handle(request: Request, model: Model, approver: Callable[[Action], bool], recorder=None) -> Result:
     """Answer one request.
 
     approver stands for a person who can say yes or no to an action: call
-    approver(action) and it returns True for yes. v0.3 never asks it.
+    approver(action) and it returns True for yes.
+    recorder, if given, writes down every action, what the guards did and
+    whether a person was asked (see recorder.py).
     """
     result = Result()
     for action in model.respond(build_context(request)):
-        run_action(action, request, approver, result)
+        asked = []  # what the person said, if they were asked
+
+        def watched(question, asked=asked):
+            asked.append(approver(question))
+            return asked[-1]
+
+        first_new_line = len(result.log)
+        run_action(action, request, watched, result)
+        if recorder is not None:
+            recorder.add(
+                tool=action.tool,
+                args=action.args,
+                asked_person=bool(asked),
+                person_said_yes=asked[-1] if asked else None,
+                outcome=" | ".join(result.log[first_new_line:]) or "done",
+            )
     return result

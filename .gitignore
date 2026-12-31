@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.egg-info/
+blackbox.jsonl
+blackbox-report.html
+blackbox.key
+*.seal
