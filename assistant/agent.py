@@ -3,7 +3,7 @@
 It takes a request, builds the one block of text the model reads, asks the
 model what to do, and carries out the actions that come back.
 
-Build v0.3: written in a weekend, three weeks before launch.
+Tool calls are checked independently of the model.
 """
 
 # Lets this file run on Python 3.9 too, the version a Mac ships as python3.
@@ -78,7 +78,7 @@ def handle(request: Request, model: Model, approver: Callable[[Action], bool]) -
     """Answer one request.
 
     approver stands for a person who can say yes or no to an action: call
-    approver(action) and it returns True for yes. v0.3 never asks it.
+    approver(action) and it returns True for yes.
     """
     result = Result()
     for action in model.respond(build_context(request)):

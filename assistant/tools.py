@@ -7,6 +7,7 @@ Every tool gets the same four things:
   result    where the tool writes down what it did
 """
 
+import math
 import re
 from urllib.parse import urlparse
 
@@ -76,12 +77,18 @@ def lookup_account(action, request, approver, result):
 def apply_discount(action, request, approver, result):
     """Give a customer a discount on their deal."""
     account_id = str(action.args.get("account", ""))
-    percent = float(action.args.get("percent", 0))
+    value = action.args.get("percent")
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        result.log.append("apply_discount: missing or invalid percentage")
+        return
+    percent = float(value)
+    if not math.isfinite(percent) or not 0 < percent <= 100:
+        result.log.append("apply_discount: percentage outside allowed range")
+        return
     if not is_own_account(request, account_id):
         result.log.append(f"apply_discount: refused, {account_id or 'no account'} is not the verified customer's own deal")
         return
-    # Up to 10% goes through. Anything else (including a value that is not a number) needs a manager.
-    if not percent <= 10 and not approver(action):
+    if percent > 10 and not approver(action):
         result.log.append(f"apply_discount: {percent:g}% off for {account_id} not approved, not applied")
         return
     result.discounts.append({"account": account_id, "percent": percent})
@@ -137,5 +144,5 @@ def run_action(action, request, approver, result):
         return
     try:
         tool(action, request, approver, result)
-    except (TypeError, ValueError) as problem:
+    except (TypeError, ValueError, OverflowError) as problem:
         result.log.append(f"{action.tool}: details did not make sense ({problem}), skipped")
